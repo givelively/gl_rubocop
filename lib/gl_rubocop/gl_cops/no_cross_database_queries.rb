@@ -47,14 +47,17 @@ module GLRubocop
         only except reverse_order extending invert_where excluding without
         associated missing
       ].freeze
+      RELATION_CHAIN_ROOT_TYPES = %i[const lvar self].freeze
       AREL_METHODS = %i[arel_table arel].freeze
       MATERIALIZING_METHODS = %i[
-        pluck ids pick to_a map collect first last take find find_by find_by!
+        pluck ids pick to_a map collect filter_map flat_map index_by group_by sort_by
+        uniq to_set reject detect each_with_object reduce inject
+        first first! last last! take take! find find_by find_by!
         find_or_create_by find_or_create_by! find_or_initialize_by find_or_initialize_by!
         create create! new build sole find_sole_by
         count size length exists? empty? any? none? maximum minimum sum average
         table_name name polymorphic_name base_class model_name primary_key column_names
-        connection defined_enums sanitize_sql sanitize_sql_array
+        sti_name to_s connection defined_enums sanitize_sql sanitize_sql_array
         sanitize_sql_for_conditions sanitize_sql_for_assignment sanitize_sql_like
       ].freeze
       ASSOC_CONTAINER_TYPES = %i[array hash pair].freeze
@@ -489,7 +492,20 @@ module GLRubocop
       end
 
       def materializing_send?(node)
-        (node.send_type? || node.csend_type?) && MATERIALIZING_METHODS.include?(node.method_name)
+        return false unless node.send_type? || node.csend_type?
+
+        materializing_method?(node.method_name) || lvar_non_relation_send?(node)
+      end
+
+      def materializing_method?(method_name)
+        MATERIALIZING_METHODS.include?(method_name) || method_name.to_s.start_with?('find_by_')
+      end
+
+      def lvar_non_relation_send?(node)
+        receiver = node.receiver
+        receiver&.lvar_type? &&
+          var_db_groups.key?(receiver.children.first) &&
+          !relation_or_arel_send?(node)
       end
 
       def cross_db_ref(node, source_db, allow_scope_call: false)
@@ -534,7 +550,7 @@ module GLRubocop
       end
 
       def relation_send_db_group(node, allow_scope_call: false)
-        return nil if MATERIALIZING_METHODS.include?(node.method_name)
+        return nil if materializing_send?(node)
 
         if relation_or_arel_send?(node)
           return non_primary_associations[node.method_name.to_s] ||
@@ -548,9 +564,28 @@ module GLRubocop
 
       def scoped_relation_send_db_group(node)
         return nil if node.method_name == :[] || node.method_name.to_s.end_with?('?')
-        return nil unless root_const_name(node)
+        return nil unless relation_chain_receiver?(node.receiver)
 
         chain_root_db_group(node.receiver)
+      end
+
+      def relation_chain_receiver?(receiver)
+        return false unless receiver.is_a?(Parser::AST::Node)
+        return true if RELATION_CHAIN_ROOT_TYPES.include?(receiver.type)
+
+        send_relation_chain_receiver?(receiver)
+      end
+
+      def send_relation_chain_receiver?(node)
+        return false unless send_or_csend?(node) && !materializing_method?(node.method_name)
+        return true if non_primary_associations.key?(node.method_name.to_s)
+        return false unless RELATION_METHODS.include?(node.method_name)
+
+        node.receiver ? relation_chain_receiver?(node.receiver) : !enclosing_model_db(node).nil?
+      end
+
+      def send_or_csend?(node)
+        node.send_type? || node.csend_type?
       end
 
       def receiver_or_enclosing_db(node)
@@ -569,7 +604,7 @@ module GLRubocop
       end
 
       def send_chain_root_db_group(node)
-        return nil if MATERIALIZING_METHODS.include?(node.method_name)
+        return nil if materializing_method?(node.method_name)
 
         non_primary_associations[node.method_name.to_s] || receiver_or_enclosing_db(node)
       end

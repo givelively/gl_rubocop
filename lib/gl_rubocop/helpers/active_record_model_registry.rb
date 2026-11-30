@@ -171,15 +171,16 @@ module GLRubocop
         return nil unless parent
 
         resolved_parent = resolve_const(parent, info[:namespace], parents, explicit_db,
-                                        anchored: info[:parent_anchored])
+                                        anchored: info[:parent_anchored], self_name: name)
         seen[name] = resolve_db_group(resolved_parent, parents, explicit_db, seen)
       end
 
-      def resolve_const(name, namespace, parents, explicit_db, anchored: false)
+      def resolve_const(name, namespace, parents, explicit_db, anchored: false, self_name: nil)
         return name if anchored
 
         namespace.size.downto(0) do |i|
           candidate = (namespace[0...i] + [name]).join('::')
+          next if candidate == self_name
           return candidate if parents.key?(candidate) || explicit_db.key?(candidate)
         end
         name

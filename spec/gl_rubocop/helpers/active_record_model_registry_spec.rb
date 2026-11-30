@@ -180,5 +180,23 @@ RSpec.describe GLRubocop::Helpers::ActiveRecordModelRegistry do
       )
       expect(groups['Analytics::CustomRecord']).to eq(:datawarehouse)
     end
+
+    it 'resolves same-named unanchored superclass to outer constant instead of self' do
+      write_model('app/models/my_pack/application_record.rb', <<~RUBY)
+        module MyPack
+          class ApplicationRecord < ApplicationRecord; end
+        end
+      RUBY
+      write_model('app/models/my_pack/widget.rb', <<~RUBY)
+        module MyPack
+          class Widget < ApplicationRecord; end
+        end
+      RUBY
+
+      expect(db_groups).to include(
+        'MyPack::ApplicationRecord' => :primary,
+        'MyPack::Widget' => :primary
+      )
+    end
   end
 end

@@ -361,6 +361,20 @@ RSpec.describe GLRubocop::GLCops::NoCrossDatabaseQueries do
         Campaign.where(sync_id: SalesforceSync.new(a: 1).salesforce_syncable_id)
         sync = SalesforceSync.new(a: 1)
         Campaign.where(id: sync.salesforce_syncable_id)
+        Campaign.where(status: SalesforceSync.statuses.fetch(:success))
+        Campaign.where(status: SalesforceSync.statuses.key(:success))
+        Campaign.where(syncable_type: SalesforceSync.to_s)
+        Campaign.where(syncable_type: SalesforceSync.sti_name)
+        Campaign.where(id: SalesforceSync.find_by_external_id('ext_1').salesforce_syncable_id)
+        latest = SalesforceSync.latest_for(campaign)
+        Campaign.where(id: latest.salesforce_syncable_id)
+        extracted_id = latest.salesforce_syncable_id
+        Campaign.where(id: extracted_id)
+        found = SalesforceSync.where(success: true).first!
+        Campaign.where(id: found.salesforce_syncable_id)
+        Campaign.where(id: SalesforceSync.where(success: true).last!.salesforce_syncable_id)
+        Campaign.where(id: SalesforceSync.where(success: true).take!.salesforce_syncable_id)
+        Campaign.where(id: SalesforceSync.where(success: true).filter_map(&:salesforce_syncable_id))
       RUBY
     end
 
