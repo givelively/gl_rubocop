@@ -33,11 +33,22 @@ module GLRubocop
     # Bad:
     #   invalid_code_example
     #   another_invalid_example
-    class MyCopName < RuboCop::Cop::Cop
+    class MyCopName < RuboCop::Cop::Base
 ```
 
 ## Class Structure
-- Extend `RuboCop::Cop::Cop` (or `RuboCop::Cop::Base` for newer-style cops).
+- Extend `RuboCop::Cop::Base`. Never extend `RuboCop::Cop::Cop`: it is deprecated and prints a warning every time the gem loads.
+- Report offenses with `add_offense(node_or_range, message:)`. The first argument is the node or source range to flag, never `nil` with a `location:` keyword.
+- For file-level checks that don't inspect a specific node (e.g. file names or raw source), implement `on_new_investigation` instead of `investigate(processed_source)`, and flag the whole file with `processed_source.buffer.source_range`:
+
+```ruby
+def on_new_investigation
+  return unless File.extname(processed_source.buffer.name) == '.haml'
+
+  add_offense(processed_source.buffer.source_range, message: MSG)
+end
+```
+
 - Namespace under `GLRubocop::GLCops`.
 - Declare `MSG` as the first constant inside the class:
 
