@@ -84,8 +84,8 @@ module GLRubocop
       def on_lvasgn(node)
         var_name, value = *node
         record_block_assignment(var_name)
-        db = relation_db_group(value, allow_scope_call: true)
-        db ? var_db_groups[var_name] = db : var_db_groups.delete(var_name)
+        entry = relation_entry(value, allow_scope_call: true)
+        entry ? var_db_groups[var_name] = entry : var_db_groups.delete(var_name)
       end
 
       def on_block(node)
@@ -503,9 +503,16 @@ module GLRubocop
 
       def lvar_non_relation_send?(node)
         receiver = node.receiver
-        receiver&.lvar_type? &&
-          var_db_groups.key?(receiver.children.first) &&
-          !relation_or_arel_send?(node)
+        return false unless receiver&.lvar_type?
+
+        entry = var_db_groups[receiver.children.first]
+        return false unless entry
+
+        case entry[:kind]
+        when :arel then false
+        when :relation then node.method_name == :[] || node.method_name.to_s.end_with?('?')
+        else !relation_or_arel_send?(node)
+        end
       end
 
       def cross_db_ref(node, source_db, allow_scope_call: false)
@@ -519,7 +526,7 @@ module GLRubocop
 
       def lvar_cross_db_ref(node, source_db)
         name = node.children.first
-        db = var_db_groups[name]
+        db = var_db_groups.dig(name, :db)
         [name, db] if db && db != source_db
       end
 
@@ -529,7 +536,7 @@ module GLRubocop
         db = relation_send_db_group(node, allow_scope_call:)
         return nil unless db && db != source_db
 
-        target = root_const_name(node) || node.method_name
+        target = root_target_name(node) || node.method_name
         [target, db]
       end
 
@@ -539,14 +546,48 @@ module GLRubocop
           non_primary_associations.key?(node.method_name.to_s)
       end
 
-      def relation_db_group(node, allow_scope_call: false)
+      def relation_entry(node, allow_scope_call: false)
         return nil unless node.is_a?(Parser::AST::Node)
 
         if node.lvar_type?
           var_db_groups[node.children.first]
         elsif node.send_type? || node.csend_type?
-          relation_send_db_group(node, allow_scope_call:)
+          relation_send_entry(node, allow_scope_call:)
         end
+      end
+
+      def relation_send_entry(node, allow_scope_call: false)
+        return nil if materializing_send?(node)
+
+        lvar_entry = lvar_chained_entry(node)
+        return lvar_entry if lvar_entry
+
+        db = relation_send_db_group(node, allow_scope_call:)
+        return nil unless db
+
+        { db:, kind: relation_send_kind(node) }
+      end
+
+      def lvar_chained_entry(node)
+        return nil unless node.receiver&.lvar_type?
+
+        entry = var_db_groups[node.receiver.children.first]
+        return nil unless entry
+
+        kind = AREL_METHODS.include?(node.method_name) ? :arel : entry[:kind]
+        return { db: entry[:db], kind: :arel } if kind == :arel
+        return { db: entry[:db], kind: :relation } if entry[:kind] == :relation
+
+        nil
+      end
+
+      def relation_send_kind(node)
+        return :arel if AREL_METHODS.include?(node.method_name)
+        if relation_or_arel_send?(node) || send_relation_chain_receiver?(node.receiver)
+          return :relation
+        end
+
+        :scope
       end
 
       def relation_send_db_group(node, allow_scope_call: false)
@@ -578,10 +619,24 @@ module GLRubocop
 
       def send_relation_chain_receiver?(node)
         return false unless send_or_csend?(node) && !materializing_method?(node.method_name)
-        return true if non_primary_associations.key?(node.method_name.to_s)
-        return false unless RELATION_METHODS.include?(node.method_name)
+        return true if known_relation_step?(node)
 
+        RELATION_METHODS.include?(node.method_name) && relation_receiver_or_model?(node)
+      end
+
+      def known_relation_step?(node)
+        non_primary_associations.key?(node.method_name.to_s) || scope_chain_call?(node)
+      end
+
+      def relation_receiver_or_model?(node)
         node.receiver ? relation_chain_receiver?(node.receiver) : !enclosing_model_db(node).nil?
+      end
+
+      def scope_chain_call?(node)
+        return false if node.method_name == :[] || node.method_name.to_s.end_with?('?')
+
+        receiver = node.receiver
+        receiver&.lvar_type? && var_db_groups.dig(receiver.children.first, :kind) == :relation
       end
 
       def send_or_csend?(node)
@@ -596,7 +651,7 @@ module GLRubocop
         return nil unless node.is_a?(Parser::AST::Node)
 
         case node.type
-        when :lvar then var_db_groups[node.children.first]
+        when :lvar then var_db_groups.dig(node.children.first, :db)
         when :const then const_db_group(node)
         when :self then enclosing_model_db(node)
         when :send, :csend then send_chain_root_db_group(node)
@@ -609,10 +664,12 @@ module GLRubocop
         non_primary_associations[node.method_name.to_s] || receiver_or_enclosing_db(node)
       end
 
-      def root_const_name(node)
+      def root_target_name(node)
         current = node
         current = current.receiver while current.respond_to?(:receiver) && current.receiver
-        full_const_name(current) if current&.const_type?
+        return full_const_name(current) if current&.const_type?
+
+        current.children.first if current&.lvar_type?
       end
 
       def enclosing_model_db(node)

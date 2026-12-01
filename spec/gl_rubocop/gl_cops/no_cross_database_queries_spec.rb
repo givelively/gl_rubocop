@@ -268,6 +268,39 @@ RSpec.describe GLRubocop::GLCops::NoCrossDatabaseQueries do
       RUBY
     end
 
+    it 'flags local-receiver arel selectors and scope chains in cross-db queries' do
+      expect_offense(<<~RUBY)
+        def run
+          ss = SalesforceSync.arel_table
+          Campaign.where(ss[:success].eq(true))
+                         ^^ GLCops/NoCrossDatabaseQueries: Do not mix `ss` (versions) into a primary query. Fetch IDs separately with pluck before querying.
+          col = ss[:success]
+          Campaign.where(col.eq(true))
+                         ^^^ GLCops/NoCrossDatabaseQueries: Do not mix `col` (versions) into a primary query. Fetch IDs separately with pluck before querying.
+          relation = SalesforceSync.all
+          Campaign.where(id: relation.successful)
+                             ^^^^^^^^ GLCops/NoCrossDatabaseQueries: Do not mix `relation` (versions) into a primary query. Fetch IDs separately with pluck before querying.
+          filtered = relation.where(success: true).successful
+          Campaign.where(id: filtered)
+                             ^^^^^^^^ GLCops/NoCrossDatabaseQueries: Do not mix `filtered` (versions) into a primary query. Fetch IDs separately with pluck before querying.
+          Campaign.where(id: relation.successful.where(active: true))
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/NoCrossDatabaseQueries: Do not mix `relation` (versions) into a primary query. Fetch IDs separately with pluck before querying.
+        end
+      RUBY
+    end
+
+    it 'allows predicate and materializing calls on tracked relation variables' do
+      expect_no_offenses(<<~RUBY)
+        def run
+          relation = SalesforceSync.all
+          Campaign.where(has_syncs: relation.present?)
+          Campaign.where(id: relation.first.salesforce_syncable_id)
+          ss = SalesforceSync.arel_table
+          Campaign.where(table: ss.name)
+        end
+      RUBY
+    end
+
     it 'flags named scopes on non-primary models in where, merge, and local variables' do
       expect_offense(<<~RUBY)
         def run
