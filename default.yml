@@ -8,11 +8,11 @@ plugins:
   - rubocop-erb
   - rubocop-haml
   - rubocop-i18n
+  - rubocop-magic_numbers
   - rubocop-rake
   - rubocop-sorbet
 
 require:
-  - rubocop-magic_numbers
   - ./lib/gl_rubocop/gl_cops/callback_method_names.rb
   - ./lib/gl_rubocop/gl_cops/consolidate_request_system_specs.rb
   - ./lib/gl_rubocop/gl_cops/interactor_inherits_from_interactor_base.rb
@@ -231,9 +231,6 @@ MagicNumbers/NoDefault:
   Exclude:
     - "spec/**/*"
     - "**/spec/**/*"
-  PermittedValues:
-    - 0
-    - 1
 
 MagicNumbers/NoReturn:
   Enabled: true
