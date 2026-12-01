@@ -29,7 +29,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency 'rubocop-factory_bot', '>= 2.27'
   spec.add_dependency 'rubocop-haml', '>= 0.3'
   spec.add_dependency 'rubocop-i18n', '>= 3.2'
-  spec.add_dependency 'rubocop-magic_numbers'
+  spec.add_dependency 'rubocop-magic_numbers', '~> 0.8'
   spec.add_dependency 'rubocop-performance', '>= 1.24'
   spec.add_dependency 'rubocop-rails', '>= 2.30'
   spec.add_dependency 'rubocop-rake', '>= 0.7'
