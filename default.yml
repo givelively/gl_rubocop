@@ -25,6 +25,8 @@ require:
   - ./lib/gl_rubocop/gl_cops/no_stubbing_perform_async.rb
   - ./lib/gl_rubocop/gl_cops/no_transaction_in_controllers.rb
   - ./lib/gl_rubocop/gl_cops/prevent_haml_files.rb
+  - ./lib/gl_rubocop/gl_cops/pundit_skip_authorization.rb
+  - ./lib/gl_rubocop/gl_cops/pundit_verify_authorized.rb
   - ./lib/gl_rubocop/gl_cops/rails_cache.rb
   - ./lib/gl_rubocop/gl_cops/sidekiq_inherits_from_sidekiq_job.rb
   - ./lib/gl_rubocop/gl_cops/tailwind_no_contradicting_class_name.rb
@@ -165,6 +167,18 @@ GLCops/NoTransactionInControllers:
 
 GLCops/PreventHamlFiles:
   Enabled: true
+
+GLCops/PunditSkipAuthorization:
+  Enabled: false
+  Include:
+    - "app/controllers/**/*"
+    - "packs/**/app/controllers/**/*"
+
+GLCops/PunditVerifyAuthorized:
+  Enabled: false
+  Include:
+    - "app/controllers/**/*"
+    - "packs/**/app/controllers/**/*"
 
 GLCops/RailsCache:
   Enabled: true
