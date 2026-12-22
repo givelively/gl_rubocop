@@ -69,7 +69,7 @@ module GLRubocop
       end
 
       def block_call?(node)
-        node.parent&.block_type? && node.parent.send_node.equal?(node)
+        node.parent&.any_block_type? && node.parent.send_node.equal?(node)
       end
 
       def check_skip_after_action(node)
