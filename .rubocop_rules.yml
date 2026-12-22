@@ -117,6 +117,40 @@ GLCops/NoControllersOutsidePacks:
   Include:
   - app/controllers/**/*
   - packs/**/app/controllers/**/*
+GLCops/NoCrossDatabaseQueries:
+  NonPrimaryBaseClasses:
+    versions:
+    - VersionRecord
+    - ShadowRecord
+    datawarehouse:
+    - Datawarehouse::BaseRecord
+  NonPrimaryModels:
+    versions:
+    - SalesforceSync
+    - AdminSalesforceSync
+  NonPrimaryAssociations:
+    versions:
+    - salesforce_syncs
+    - versions
+    - tracked_workflows
+    - workflow_events
+  NonPrimaryTables:
+    versions:
+    - salesforce_syncs
+    - versions
+    - tracked_workflows
+    - workflow_events
+    - workflow_steps
+    - workflow_transactions
+    datawarehouse:
+    - custom_question_answers
+    - disbursements
+    - line_item_order_rollups
+    - line_items
+    - nonprofit_category_reports
+    - nonprofit_statuses
+    - nonprofit_users
+    - nonprofits
 GLCops/NoHardcodedStringAssignmentToTextOrContentVariable:
   Include:
   - app/components/**/*.rb
@@ -1074,26 +1108,33 @@ Lint/Void:
   - "/**/*.haml"
 MagicNumbers/Base: {}
 MagicNumbers/NoArgument:
-  Exclude:
-  - "/spec/**/*"
-  - "/**/spec/**/*"
+  ForbiddenNumerics: All
+  IgnoredMethods:
+  - "[]"
+  CheckArrays: true
+  CheckRanges: true
+  CheckHashes: false
   PermittedValues:
   - 0
   - 1
+  Exclude:
+  - "/spec/**/*"
+  - "/**/spec/**/*"
 MagicNumbers/NoDefault:
+  ForbiddenNumerics: All
   Exclude:
   - "/spec/**/*"
   - "/**/spec/**/*"
-  PermittedValues:
-  - 0
-  - 1
 MagicNumbers/NoReturn:
-  Exclude:
-  - "/spec/**/*"
-  - "/**/spec/**/*"
+  ForbiddenNumerics: All
+  AllowedReturns:
+  - None
   PermittedReturnValues:
   - 0
   - 1
+  Exclude:
+  - "/spec/**/*"
+  - "/**/spec/**/*"
 Metrics/AbcSize:
   References:
   - https://wiki.c2.com/?AbcMetric
