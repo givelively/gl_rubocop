@@ -73,7 +73,7 @@ module GLRubocop
       end
 
       def includes_pundit_enforcement?(node)
-        return false unless bare_send?(node, :include)
+        return false unless implicit_or_self_send?(node, :include)
 
         node.arguments.any? do |arg|
           const_name = normalized_const_name(arg)
@@ -82,14 +82,15 @@ module GLRubocop
       end
 
       def declares_verify_authorized?(node)
-        return false unless bare_send?(node, :after_action)
+        return false unless implicit_or_self_send?(node, :after_action)
         return false unless node.arguments.any? { |arg| callback_named?(arg, :verify_authorized) }
 
         !scoped_with_only?(node.arguments)
       end
 
-      def bare_send?(node, method_name)
-        node.send_type? && node.receiver.nil? && node.method_name == method_name
+      def implicit_or_self_send?(node, method_name)
+        node.send_type? && (node.receiver.nil? || node.receiver.self_type?) &&
+          node.method_name == method_name
       end
 
       def callback_named?(node, name)

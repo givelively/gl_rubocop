@@ -133,6 +133,32 @@ RSpec.describe GLRubocop::GLCops::PunditVerifyAuthorized do
     RUBY
   end
 
+  it 'allows explicit self receivers for include PunditEnforcement and after_action' do
+    expect_no_offenses(<<~RUBY)
+      class ApplicationController < ActionController::Base
+        self.include PunditEnforcement
+      end
+
+      class OtherController < ::Administrate::ApplicationController
+        self.after_action :verify_authorized
+      end
+    RUBY
+  end
+
+  it 'flags include PunditEnforcement and after_action on unrelated receivers' do
+    expect_offense(<<~RUBY)
+      class ApplicationController < ActionController::Base
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditVerifyAuthorized: Base controllers inheriting from ActionController::Base or Administrate::ApplicationController must include PunditEnforcement or declare after_action :verify_authorized.
+        other.include PunditEnforcement
+      end
+
+      class OtherController < ActionController::Base
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditVerifyAuthorized: Base controllers inheriting from ActionController::Base or Administrate::ApplicationController must include PunditEnforcement or declare after_action :verify_authorized.
+        other.after_action :verify_authorized
+      end
+    RUBY
+  end
+
   it 'allows string callback names and multiple callbacks on after_action' do
     expect_no_offenses(<<~RUBY)
       class ApplicationController < ActionController::Base

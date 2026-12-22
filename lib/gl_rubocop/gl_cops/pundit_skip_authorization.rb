@@ -29,14 +29,27 @@ module GLRubocop
     #     skip_authorization
     #   end
     class PunditSkipAuthorization < RuboCop::Cop::Base
-      MSG_UNSCOPED = 'Do not use unscoped `skip_after_action %<callbacks>s`. ' \
-                     'Use `skip_authorization` inside the specific action (or pass an explicit ' \
-                     '`only:` list for inherited/engine actions) with ' \
-                     '`# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.'
+      MSG_UNSCOPED = 'Do not use unscoped `skip_after_action %<callbacks>s`. %<remediation>s'
       MSG_JUSTIFICATION = 'Authorization opt-out requires an inline justification directive: ' \
                           '`# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.'
 
       PROTECTED_CALLBACKS = %i[verify_authorized verify_policy_scoped].freeze
+      UNSCOPED_REMEDIATIONS = {
+        %i[verify_authorized] =>
+          'Use `skip_authorization` inside the specific action (or an explicit `only:` list ' \
+          'for inherited/engine actions) with ' \
+          '`# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.',
+        %i[verify_policy_scoped] =>
+          'Use `skip_policy_scope` inside the specific action, or pass an explicit `only:` list ' \
+          'for inherited/engine actions with ' \
+          '`# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.',
+        %i[verify_authorized verify_policy_scoped] =>
+          'Use `skip_authorization` (with ' \
+          '`# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`) and ' \
+          '`skip_policy_scope` inside the specific action, or pass an explicit `only:` list ' \
+          'for inherited/engine actions with ' \
+          '`# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.'
+      }.freeze
 
       def on_send(node)
         return unless implicit_or_self_receiver?(node)
@@ -67,7 +80,8 @@ module GLRubocop
           add_offense(node, message: MSG_JUSTIFICATION)
         else
           labels = callbacks.map { |name| ":#{name}" }.join(', ')
-          add_offense(node, message: format(MSG_UNSCOPED, callbacks: labels))
+          remediation = UNSCOPED_REMEDIATIONS.fetch(callbacks.sort)
+          add_offense(node, message: format(MSG_UNSCOPED, callbacks: labels, remediation:))
         end
       end
 
@@ -77,7 +91,7 @@ module GLRubocop
 
           sym = arg.value.to_sym
           sym if PROTECTED_CALLBACKS.include?(sym)
-        end
+        end.uniq
       end
 
       def explicit_only_option?(arguments)

@@ -46,7 +46,7 @@ RSpec.describe GLRubocop::GLCops::PunditSkipAuthorization do
       expect_offense(<<~RUBY)
         class ReportsController < ApplicationController
           skip_after_action :verify_authorized
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_authorized`. Use `skip_authorization` inside the specific action (or pass an explicit `only:` list for inherited/engine actions) with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_authorized`. Use `skip_authorization` inside the specific action (or an explicit `only:` list for inherited/engine actions) with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
         end
       RUBY
     end
@@ -55,7 +55,7 @@ RSpec.describe GLRubocop::GLCops::PunditSkipAuthorization do
       expect_offense(<<~RUBY)
         class ReportsController < ApplicationController
           skip_after_action :verify_policy_scoped
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_policy_scoped`. Use `skip_authorization` inside the specific action (or pass an explicit `only:` list for inherited/engine actions) with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_policy_scoped`. Use `skip_policy_scope` inside the specific action, or pass an explicit `only:` list for inherited/engine actions with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
         end
       RUBY
     end
@@ -64,11 +64,11 @@ RSpec.describe GLRubocop::GLCops::PunditSkipAuthorization do
       expect_offense(<<~RUBY)
         class ReportsController < ApplicationController
           skip_after_action :verify_authorized, except: :index
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_authorized`. Use `skip_authorization` inside the specific action (or pass an explicit `only:` list for inherited/engine actions) with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_authorized`. Use `skip_authorization` inside the specific action (or an explicit `only:` list for inherited/engine actions) with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
           skip_after_action :verify_authorized, only: []
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_authorized`. Use `skip_authorization` inside the specific action (or pass an explicit `only:` list for inherited/engine actions) with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_authorized`. Use `skip_authorization` inside the specific action (or an explicit `only:` list for inherited/engine actions) with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
           skip_after_action :verify_policy_scoped, only: nil
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_policy_scoped`. Use `skip_authorization` inside the specific action (or pass an explicit `only:` list for inherited/engine actions) with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_policy_scoped`. Use `skip_policy_scope` inside the specific action, or pass an explicit `only:` list for inherited/engine actions with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
         end
       RUBY
     end
@@ -77,7 +77,7 @@ RSpec.describe GLRubocop::GLCops::PunditSkipAuthorization do
       expect_offense(<<~RUBY)
         class ReportsController < ApplicationController
           skip_after_action :verify_authorized, 'verify_policy_scoped'
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_authorized, :verify_policy_scoped`. Use `skip_authorization` inside the specific action (or pass an explicit `only:` list for inherited/engine actions) with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_authorized, :verify_policy_scoped`. Use `skip_authorization` (with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`) and `skip_policy_scope` inside the specific action, or pass an explicit `only:` list for inherited/engine actions with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
         end
       RUBY
     end
@@ -86,7 +86,16 @@ RSpec.describe GLRubocop::GLCops::PunditSkipAuthorization do
       expect_offense(<<~RUBY)
         class ReportsController < ApplicationController
           skip_after_action :verify_authorized, only: ACTIONS
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_authorized`. Use `skip_authorization` inside the specific action (or pass an explicit `only:` list for inherited/engine actions) with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_authorized`. Use `skip_authorization` inside the specific action (or an explicit `only:` list for inherited/engine actions) with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
+        end
+      RUBY
+    end
+
+    it 'deduplicates repeated protected callbacks in the message' do
+      expect_offense(<<~RUBY)
+        class ReportsController < ApplicationController
+          skip_after_action :verify_authorized, 'verify_authorized'
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ GLCops/PunditSkipAuthorization: Do not use unscoped `skip_after_action :verify_authorized`. Use `skip_authorization` inside the specific action (or an explicit `only:` list for inherited/engine actions) with `# rubocop:disable GLCops/PunditSkipAuthorization -- <reason>`.
         end
       RUBY
     end
